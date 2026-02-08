@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Random Events Survival</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a0f;color:#e0e0e0;font-family:'Rajdhani',sans-serif;overflow:hidden;height:100vh;width:100vw;display:flex;align-items:center;justify-content:center}
+#gameCanvas{display:none;border:2px solid #1a1a2e;border-radius:4px}
+.screen{display:none;flex-direction:column;align-items:center;gap:20px;padding:40px;position:absolute;z-index:10}
+.screen.active{display:flex}
+.game-title{font-family:'Orbitron',monospace;font-size:42px;font-weight:900;text-transform:uppercase;background:linear-gradient(135deg,#ff006e,#8338ec,#3a86ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:3px;text-align:center;line-height:1.2}
+.game-subtitle{font-family:'Orbitron',monospace;font-size:16px;color:#666;letter-spacing:6px;text-transform:uppercase}
+.btn{font-family:'Orbitron',monospace;font-size:15px;font-weight:700;padding:14px 36px;border:none;border-radius:4px;cursor:pointer;text-transform:uppercase;letter-spacing:2px;transition:all .2s;min-width:260px}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(0)}
+.btn-primary{background:linear-gradient(135deg,#ff006e,#c9184a);color:#fff;box-shadow:0 4px 20px rgba(255,0,110,.3)}
+.btn-primary:hover{box-shadow:0 6px 30px rgba(255,0,110,.5)}
+.btn-secondary{background:linear-gradient(135deg,#3a86ff,#2563eb);color:#fff;box-shadow:0 4px 20px rgba(58,134,255,.3)}
+.btn-accent{background:linear-gradient(135deg,#8338ec,#6d28d9);color:#fff;box-shadow:0 4px 20px rgba(131,56,236,.3)}
+.btn-small{font-size:12px;padding:10px 20px;min-width:140px}
+.btn-ghost{background:transparent;border:2px solid #333;color:#888;box-shadow:none}
+.btn-ghost:hover{border-color:#555;color:#ccc}
+.btn-start{background:linear-gradient(135deg,#06d6a0,#059669);color:#fff;box-shadow:0 4px 20px rgba(6,214,160,.3);font-size:18px}
+input[type="text"]{font-family:'Orbitron',monospace;font-size:22px;font-weight:700;text-align:center;padding:14px 24px;border:2px solid #2a2a3e;border-radius:4px;background:#12121e;color:#fff;letter-spacing:8px;text-transform:uppercase;width:260px;outline:none;transition:border-color .2s}
+input[type="text"]:focus{border-color:#3a86ff}
+input[type="text"]::placeholder{letter-spacing:2px;font-size:14px;color:#444}
+.room-code{font-family:'Orbitron',monospace;font-size:48px;font-weight:900;letter-spacing:12px;color:#06d6a0;text-shadow:0 0 30px rgba(6,214,160,.4);padding:10px 20px;border:2px dashed #1a3a2e;border-radius:8px;background:rgba(6,214,160,.05)}
+.player-list{list-style:none;width:300px;max-height:200px;overflow-y:auto}
+.player-list li{padding:8px 16px;margin:4px 0;background:#16162a;border-radius:4px;font-size:14px;display:flex;align-items:center;gap:10px;font-weight:600}
+.player-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.label{font-size:13px;color:#555;letter-spacing:3px;text-transform:uppercase;font-family:'Orbitron',monospace}
+.error-text{font-size:14px;color:#ef4444;min-height:20px}
+#hud{display:none;position:fixed;top:0;left:0;right:0;padding:12px 20px;z-index:20;pointer-events:none;font-family:'Orbitron',monospace}
+#hud .hud-row{display:flex;justify-content:space-between;align-items:center}
+.hud-timer{font-size:28px;font-weight:900;color:#fff;text-shadow:0 0 15px rgba(255,255,255,.3)}
+.hud-event{font-size:16px;font-weight:700;color:#ffbe0b;text-align:center;letter-spacing:2px;text-transform:uppercase;text-shadow:0 0 10px rgba(255,190,11,.4);min-width:300px}
+.hud-event.calm{color:#06d6a0}
+.hud-alive{font-size:14px;color:#888;letter-spacing:1px}
+#eventBanner{display:none;position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:25;font-family:'Orbitron',monospace;font-size:24px;font-weight:900;letter-spacing:4px;text-transform:uppercase;padding:12px 40px;border-radius:4px;pointer-events:none;animation:bannerPulse .5s ease-in-out infinite alternate;background:rgba(255,190,11,.15);color:#ffbe0b;border:2px solid rgba(255,190,11,.3)}
+@keyframes bannerPulse{from{opacity:.7;transform:translateX(-50%) scale(1)}to{opacity:1;transform:translateX(-50%) scale(1.03)}}
+#deathScreen{display:none;position:fixed;inset:0;z-index:30;background:rgba(10,10,15,.85);flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#deathScreen.active{display:flex}
+.death-title{font-family:'Orbitron',monospace;font-size:48px;font-weight:900;color:#ef4444;text-shadow:0 0 30px rgba(239,68,68,.5);letter-spacing:6px}
+.death-score{font-family:'Orbitron',monospace;font-size:24px;color:#ffbe0b;letter-spacing:3px}
+.death-sub{font-size:14px;color:#666}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(circle at 20% 30%,rgba(131,56,236,.06) 0%,transparent 50%),radial-gradient(circle at 80% 70%,rgba(255,0,110,.06) 0%,transparent 50%);pointer-events:none;z-index:0}
+</style>
+</head>
+<body>
+<div id="menuMain" class="screen active">
+  <div class="game-title">Random Events<br>Survival</div>
+  <div class="game-subtitle">Survive the Chaos</div>
+  <div style="height:10px"></div>
+  <button class="btn btn-primary" onclick="startSingleplayer()">Singleplayer</button>
+  <button class="btn btn-secondary" onclick="showScreen('menuHost')">Host Game</button>
+  <button class="btn btn-accent" onclick="showScreen('menuJoin')">Join Game</button>
+</div>
+<div id="menuHost" class="screen">
+  <div class="game-title" style="font-size:28px">Host Lobby</div>
+  <div class="label">Server Address</div>
+  <input type="text" id="hostAddr" placeholder="localhost:3000" value="localhost:3000" style="font-size:14px;letter-spacing:1px;width:300px">
+  <button class="btn btn-secondary btn-small" onclick="doHost()">Create Room</button>
+  <div id="hostRoomWrap" style="display:none;text-align:center">
+    <div class="label">Room Code</div>
+    <div class="room-code" id="hostRoomCode">----</div>
+    <div style="height:8px"></div>
+    <div class="label">Players</div>
+    <ul class="player-list" id="hostPlayerList"></ul>
+    <div style="height:12px"></div>
+    <button class="btn btn-start" onclick="doStartGame()">Start Game</button>
+  </div>
+  <div class="error-text" id="hostError"></div>
+  <button class="btn btn-ghost btn-small" onclick="disconnectAndMenu()">&#8592; Back</button>
+</div>
+<div id="menuJoin" class="screen">
+  <div class="game-title" style="font-size:28px">Join Game</div>
+  <div class="label">Server Address</div>
+  <input type="text" id="joinAddr" placeholder="localhost:3000" value="localhost:3000" style="font-size:14px;letter-spacing:1px;width:300px">
+  <div class="label">Room Code</div>
+  <input type="text" id="joinCode" placeholder="CODE" maxlength="6">
+  <button class="btn btn-accent btn-small" onclick="doJoin()">Join Room</button>
+  <div id="joinLobbyWrap" style="display:none;text-align:center">
+    <div class="label">Players</div>
+    <ul class="player-list" id="joinPlayerList"></ul>
+    <div style="font-size:14px;color:#888;margin-top:8px">Waiting for host to start...</div>
+  </div>
+  <div class="error-text" id="joinError"></div>
+  <button class="btn btn-ghost btn-small" onclick="disconnectAndMenu()">&#8592; Back</button>
+</div>
+<canvas id="gameCanvas"></canvas>
+<div id="hud"><div class="hud-row">
+  <div class="hud-timer" id="hudTimer">0.0s</div>
+  <div class="hud-event" id="hudEvent">GET READY</div>
+  <div class="hud-alive" id="hudAlive"></div>
+</div></div>
+<div id="eventBanner"></div>
+<div id="deathScreen">
+  <div class="death-title">YOU DIED</div>
+  <div class="death-score" id="deathScore">0.0s</div>
+  <div class="death-sub" id="deathSub"></div>
+  <div style="height:10px"></div>
+  <button class="btn btn-primary" onclick="restartGame()">Play Again</button>
+  <button class="btn btn-ghost btn-small" onclick="backToMenu()">Main Menu</button>
+</div>
+<script>
+"use strict";
+
+/* ═══════ SEEDED RNG ═══════ */
+class RNG {
+  constructor(s){this.s=s>>>0}
+  next(){this.s=(this.s*1664525+1013904223)&0xFFFFFFFF;return(this.s>>>0)/0xFFFFFFFF}
+  int(a,b){return Math.floor(this.next()*(b-a+1))+a}
+  float(a,b){return this.next()*(b-a)+a}
+}
+
+/* ═══════ CONSTANTS ═══════ */
+const AW=900,AH=600,PS=18,PSPD=220,EINT=10,EDUR=8;
+const PCOLS=['#ff006e','#3a86ff','#06d6a0','#ffbe0b','#8338ec','#fb5607','#ff5400','#00f5d4','#e63946','#a7c957'];
+const ENAMES=['Meteors','Laser Sweep','Lava Rising','Ice Slip','Gravity Flip','Bomb Drops','Walls Closing','Fog','Speed Up','Spikes','Homing Orbs','Earthquake'];
+
+/* ═══════ STATE ═══════ */
+let canvas,ctx,gameMode=null,isHost=false,ws=null,myId=null,roomCode=null;
+let keys={},afId=null,lastT=0;
+let G={running:false};
+
+function freshState(){
+  return{running:false,startTime:0,elapsed:0,seed:0,rng:null,
+    players:{},lp:null,events:[],curEvt:null,curEvtIdx:-1,evtStart:0,
+    hazards:[],iceSlip:false,gravFlip:false,spdMul:1,fog:false,wallClose:0,
+    eqOff:{x:0,y:0},scale:1,sendTimer:0};
+}
+
+/* ═══════ SCREENS ═══════ */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  let el=document.getElementById(id);if(el)el.classList.add('active');
+  document.getElementById('gameCanvas').style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('deathScreen').classList.remove('active');
+  document.getElementById('eventBanner').style.display='none';
+}
+function disconnectAndMenu(){
+  if(ws){ws.close();ws=null}G.running=false;if(afId)cancelAnimationFrame(afId);
+  document.getElementById('hostRoomWrap').style.display='none';
+  document.getElementById('joinLobbyWrap').style.display='none';
+  document.getElementById('hostError').textContent='';
+  document.getElementById('joinError').textContent='';
+  showScreen('menuMain');
+}
+function backToMenu(){if(ws){ws.close();ws=null}G.running=false;if(afId)cancelAnimationFrame(afId);showScreen('menuMain')}
+
+/* ═══════ INPUT ═══════ */
+document.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+document.addEventListener('keyup',e=>{keys[e.key]=false});
+function inputVec(){
+  let dx=0,dy=0;
+  if(keys['ArrowLeft']||keys['a']||keys['A'])dx-=1;
+  if(keys['ArrowRight']||keys['d']||keys['D'])dx+=1;
+  if(keys['ArrowUp']||keys['w']||keys['W'])dy-=1;
+  if(keys['ArrowDown']||keys['s']||keys['S'])dy+=1;
+  if(G.gravFlip){dx=-dx;dy=-dy}
+  let len=Math.sqrt(dx*dx+dy*dy);if(len>0){dx/=len;dy/=len}
+  return{dx,dy};
+}
+
+/* ═══════ PLAYER ═══════ */
+function mkPlayer(id,ci){return{id,x:AW/2,y:AH/2,vx:0,vy:0,size:PS,color:PCOLS[ci%PCOLS.length],alive:true,ghost:false,score:0}}
+
+/* ═══════ INIT GAME ═══════ */
+function startSingleplayer(){gameMode='single';isHost=false;let seed=Date.now()&0xFFFFFF;initGame(seed,{'0':mkPlayer('0',0)},'0')}
+
+function initGame(seed,players,localId){
+  canvas=document.getElementById('gameCanvas');ctx=canvas.getContext('2d');
+  let sc=Math.min((window.innerWidth-20)/AW,(window.innerHeight-80)/AH);
+  canvas.width=Math.floor(AW*sc);canvas.height=Math.floor(AH*sc);
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  canvas.style.display='block';
+  document.getElementById('hud').style.display='block';
+  document.getElementById('deathScreen').classList.remove('active');
+  G=freshState();G.running=true;G.startTime=performance.now();G.seed=seed;G.rng=new RNG(seed);
+  G.players=players;G.lp=players[localId];G.scale=sc;
+  // pre-generate event schedule
+  let eRng=new RNG(seed);
+  for(let i=0;i<200;i++)G.events.push(eRng.int(0,ENAMES.length-1));
+  // scatter players
+  let idx=0;
+  for(let pid in players){let p=players[pid];p.x=150+(idx*200)%(AW-300);p.y=150+Math.floor(idx/3)*150;p.vx=0;p.vy=0;p.alive=true;p.ghost=false;idx++}
+  lastT=performance.now();if(afId)cancelAnimationFrame(afId);gameLoop();
+}
+
+/* ═══════ EVENT SYSTEM ═══════ */
+function triggerEvent(eIdx,eNum){
+  G.hazards=[];G.iceSlip=false;G.gravFlip=false;G.spdMul=1;G.fog=false;G.wallClose=0;G.eqOff={x:0,y:0};
+  G.curEvt=eIdx;G.curEvtIdx=eNum;G.evtStart=G.elapsed;
+  let r=new RNG(G.seed+eNum*7919);
+  switch(eIdx){
+    case 0:// Meteors
+      for(let i=0;i<15;i++)G.hazards.push({t:'meteor',x:r.float(40,AW-40),y:-50,ty:r.float(40,AH-40),rad:r.float(20,40),delay:r.float(0,6),landed:false,eTime:0,cy:-50});
+      break;
+    case 1:// Laser Sweep
+      {let hz=r.next()>.5;let n=r.int(2,4);
+      for(let i=0;i<n;i++){let spd=r.float(100,200)*(r.next()>.5?1:-1);let pos=spd>0?-20-i*60:(hz?AH:AW)+20+i*60;
+        G.hazards.push({t:'laser',hz,pos,spd,thick:12})}}
+      break;
+    case 2:// Lava Rising
+      G.hazards.push({t:'lava',h:0,maxH:r.float(AH*.35,AH*.55)});break;
+    case 3:G.iceSlip=true;break;// Ice Slip
+    case 4:G.gravFlip=true;break;// Gravity Flip
+    case 5:// Bomb Drops
+      for(let i=0;i<10;i++)G.hazards.push({t:'bomb',x:r.float(50,AW-50),y:r.float(50,AH-50),timer:r.float(1.5,5),rad:r.float(45,70),exploded:false,eTimer:0});
+      break;
+    case 6:// Walls Closing
+      G.hazards.push({t:'walls',shrink:0,maxS:r.float(100,180),phase:'closing'});break;
+    case 7:G.fog=true;break;// Fog
+    case 8:G.spdMul=2;break;// Speed Up
+    case 9:// Spikes
+      for(let i=0;i<20;i++)G.hazards.push({t:'spike',x:r.float(30,AW-30),y:r.float(30,AH-30),rad:r.float(14,22),delay:r.float(0,5),active:false,warn:1});
+      break;
+    case 10:// Homing Orbs
+      for(let i=0;i<4;i++){let side=r.int(0,3);let ox,oy;
+        if(side===0){ox=r.float(0,AW);oy=-20}else if(side===1){ox=AW+20;oy=r.float(0,AH)}
+        else if(side===2){ox=r.float(0,AW);oy=AH+20}else{ox=-20;oy=r.float(0,AH)}
+        G.hazards.push({t:'orb',x:ox,y:oy,spd:r.float(80,130),rad:12,delay:r.float(0,3)})}
+      break;
+    case 11:// Earthquake
+      G.hazards.push({t:'quake',intensity:r.float(5,12)});
+      for(let i=0;i<8;i++)G.hazards.push({t:'meteor',x:r.float(40,AW-40),y:-50,ty:r.float(40,AH-40),rad:r.float(15,30),delay:r.float(0,6),landed:false,eTime:0,cy:-50});
+      break;
+  }
+  showBanner(ENAMES[eIdx]);
+}
+function clearMods(){G.iceSlip=false;G.gravFlip=false;G.spdMul=1;G.fog=false;G.wallClose=0;G.hazards=[];G.eqOff={x:0,y:0}}
+function showBanner(name){
+  let b=document.getElementById('eventBanner');b.textContent='\u26A0 '+name+' \u26A0';b.style.display='block';
+  setTimeout(()=>{b.style.display='none'},2500);
+}
+
+/* ═══════ HAZARD UPDATE ═══════ */
+function updateHazards(dt){
+  let ee=G.elapsed-G.evtStart;
+  for(let i=G.hazards.length-1;i>=0;i--){
+    let h=G.hazards[i];
+    switch(h.t){
+      case'meteor':
+        if(ee<h.delay)break;
+        if(!h.landed){let ft=.8,t=Math.min((ee-h.delay)/ft,1);h.cy=-50+(h.ty+50)*t;if(t>=1){h.landed=true;h.eTime=ee;h.cy=h.ty}}
+        else{if(ee-h.eTime>.8)G.hazards.splice(i,1)}break;
+      case'laser':h.pos+=h.spd*dt;break;
+      case'lava':{let p=ee/EDUR;h.h=p<.7?h.maxH*(p/.7):h.maxH*(1-(p-.7)/.3);if(h.h<0)h.h=0}break;
+      case'bomb':
+        if(!h.exploded){h.timer-=dt;if(h.timer<=0){h.exploded=true;h.eTimer=.6}}
+        else{h.eTimer-=dt;if(h.eTimer<=0)G.hazards.splice(i,1)}break;
+      case'walls':
+        if(h.phase==='closing'){h.shrink+=(h.maxS/(EDUR*.6))*dt;if(h.shrink>=h.maxS)h.phase='open'}
+        else{h.shrink-=(h.maxS/(EDUR*.3))*dt;if(h.shrink<0)h.shrink=0}
+        G.wallClose=h.shrink;break;
+      case'spike':
+        if(ee>=h.delay+h.warn)h.active=true;
+        if(ee>=h.delay+h.warn+2.5)h.active=false;break;
+      case'orb':
+        if(ee<h.delay)break;
+        let near=null,nd=1e9;
+        for(let pid in G.players){let p=G.players[pid];if(!p.alive)continue;let d=Math.hypot(p.x-h.x,p.y-h.y);if(d<nd){nd=d;near=p}}
+        if(near){let a=Math.atan2(near.y-h.y,near.x-h.x);h.x+=Math.cos(a)*h.spd*dt;h.y+=Math.sin(a)*h.spd*dt}break;
+      case'quake':G.eqOff.x=(Math.random()-.5)*h.intensity*2;G.eqOff.y=(Math.random()-.5)*h.intensity*2;break;
+    }
+  }
+}
+
+/* ═══════ COLLISION ═══════ */
+function checkDeath(p){
+  if(!p.alive)return false;
+  let px=p.x,py=p.y,ps=p.size/2,wc=G.wallClose,ee=G.elapsed-G.evtStart;
+  if(wc>0&&(px-ps<wc||px+ps>AW-wc||py-ps<wc||py+ps>AH-wc))return true;
+  for(let h of G.hazards){
+    switch(h.t){
+      case'meteor':if(h.landed&&(ee-h.eTime)<.8&&Math.hypot(px-h.x,py-h.cy)<h.rad+ps)return true;break;
+      case'laser':if(h.hz){if(Math.abs(py-h.pos)<h.thick/2+ps)return true}else{if(Math.abs(px-h.pos)<h.thick/2+ps)return true}break;
+      case'lava':if(py+ps>AH-h.h)return true;break;
+      case'bomb':if(h.exploded&&h.eTimer>0&&Math.hypot(px-h.x,py-h.y)<h.rad+ps)return true;break;
+      case'spike':if(h.active&&Math.hypot(px-h.x,py-h.y)<h.rad+ps)return true;break;
+      case'orb':if(ee>=h.delay&&Math.hypot(px-h.x,py-h.y)<h.rad+ps)return true;break;
+    }
+  }
+  return false;
+}
+
+/* ═══════ GAME LOOP ═══════ */
+function gameLoop(){
+  let now=performance.now(),dt=Math.min((now-lastT)/1000,.05);lastT=now;
+  if(!G.running){afId=requestAnimationFrame(gameLoop);return}
+  G.elapsed=(now-G.startTime)/1000;
+
+  // Event scheduling (singleplayer or if server hasn't sent event)
+  if(gameMode==='single'){
+    let eNum=Math.floor(G.elapsed/EINT),tic=G.elapsed%EINT;
+    if(eNum!==G.curEvtIdx&&eNum<G.events.length)triggerEvent(G.events[eNum],eNum);
+    if(tic>EDUR&&G.curEvt!==null){clearMods();G.curEvt=null}
+  }
+
+  // Update local player
+  let lp=G.lp;
+  if(lp&&lp.alive){
+    let inp=inputVec(),spd=PSPD*G.spdMul;
+    if(G.iceSlip){lp.vx+=inp.dx*spd*3*dt;lp.vy+=inp.dy*spd*3*dt;lp.vx*=.97;lp.vy*=.97}
+    else{lp.vx=inp.dx*spd;lp.vy=inp.dy*spd}
+    lp.x+=lp.vx*dt;lp.y+=lp.vy*dt;
+    let wc=G.wallClose;
+    lp.x=Math.max(lp.size/2+wc,Math.min(AW-lp.size/2-wc,lp.x));
+    lp.y=Math.max(lp.size/2+wc,Math.min(AH-lp.size/2-wc,lp.y));
+    // send pos in multiplayer
+    if(gameMode==='multi'&&ws&&ws.readyState===1){
+      G.sendTimer-=dt;if(G.sendTimer<=0){G.sendTimer=1/15;ws.send(JSON.stringify({type:'pos',x:lp.x,y:lp.y}))}
+    }
+  }
+
+  updateHazards(dt);
+
+  if(lp&&lp.alive&&checkDeath(lp))killPlayer(lp);
+
+  updateHUD();render();
+  afId=requestAnimationFrame(gameLoop);
+}
+
+function killPlayer(p){
+  p.alive=false;p.ghost=true;p.score=G.elapsed;
+  if(gameMode==='multi'&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:'death',score:p.score}));
+  if(p===G.lp){
+    if(gameMode==='single')showDeath();
+    else showDeathMulti();
+  }
+}
+function showDeath(){
+  G.running=false;
+  document.getElementById('deathScreen').classList.add('active');
+  document.getElementById('deathScore').textContent=G.lp.score.toFixed(1)+'s survived';
+  document.getElementById('deathSub').textContent=G.curEvt!==null?'Killed by: '+ENAMES[G.events[G.curEvtIdx]]:'Calm phase';
+}
+function showDeathMulti(){
+  document.getElementById('deathScreen').classList.add('active');
+  document.getElementById('deathScore').textContent=G.lp.score.toFixed(1)+'s survived';
+  document.getElementById('deathSub').textContent='Spectating... (ghost mode)';
+}
+function restartGame(){
+  document.getElementById('deathScreen').classList.remove('active');
+  if(gameMode==='single')startSingleplayer();else backToMenu();
+}
+function updateHUD(){
+  document.getElementById('hudTimer').textContent=G.elapsed.toFixed(1)+'s';
+  let eh=document.getElementById('hudEvent'),tic=G.elapsed%EINT;
+  if(G.curEvt!==null&&tic<=EDUR){eh.textContent='\u26A1 '+ENAMES[G.events[G.curEvtIdx]];eh.className='hud-event'}
+  else{eh.textContent='\u2014 CALM \u2014';eh.className='hud-event calm'}
+  let alive=0,total=0;for(let pid in G.players){total++;if(G.players[pid].alive)alive++}
+  document.getElementById('hudAlive').textContent=gameMode==='multi'?alive+'/'+total+' alive':'';
+}
+
+/* ═══════ RENDERING ═══════ */
+function render(){
+  let s=G.scale;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
+  let ex=G.eqOff.x||0,ey=G.eqOff.y||0;
+  ctx.setTransform(s,0,0,s,ex*s,ey*s);
+
+  // Arena bg
+  ctx.fillStyle='#0e0e1a';ctx.fillRect(0,0,AW,AH);
+  // Grid
+  ctx.strokeStyle='rgba(255,255,255,0.03)';ctx.lineWidth=1;
+  for(let x=0;x<=AW;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,AH);ctx.stroke()}
+  for(let y=0;y<=AH;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(AW,y);ctx.stroke()}
+
+  // Walls closing
+  let wc=G.wallClose;
+  if(wc>0){
+    ctx.fillStyle='#e63946';ctx.globalAlpha=.7;
+    ctx.fillRect(0,0,wc,AH);ctx.fillRect(AW-wc,0,wc,AH);
+    ctx.fillRect(wc,0,AW-wc*2,wc);ctx.fillRect(wc,AH-wc,AW-wc*2,wc);
+    ctx.globalAlpha=1;ctx.strokeStyle='#ff0040';ctx.lineWidth=2;
+    ctx.strokeRect(wc,wc,AW-wc*2,AH-wc*2);
+  }
+
+  // Hazards
+  let ee=G.elapsed-G.evtStart;
+  for(let h of G.hazards){
+    switch(h.t){
+      case'meteor':
+        if(ee<h.delay){let wa=Math.min(ee/h.delay,.5);ctx.fillStyle='rgba(255,60,60,'+wa+')';ctx.beginPath();ctx.arc(h.x,h.ty,h.rad*.8,0,Math.PI*2);ctx.fill()}
+        else if(!h.landed){
+          ctx.fillStyle='rgba(255,60,60,0.3)';ctx.beginPath();ctx.arc(h.x,h.ty,h.rad*.8,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#ff4444';ctx.beginPath();ctx.arc(h.x,h.cy,h.rad*.6,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='rgba(255,100,0,0.3)';ctx.beginPath();ctx.arc(h.x,h.cy-15,h.rad*.3,0,Math.PI*2);ctx.fill();
+        }else{
+          let it=(ee-h.eTime)/.8,al=1-it;
+          ctx.fillStyle='rgba(255,80,0,'+(al*.6)+')';ctx.beginPath();ctx.arc(h.x,h.cy,h.rad*(1+it*.5),0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='rgba(255,200,0,'+(al*.8)+')';ctx.beginPath();ctx.arc(h.x,h.cy,h.rad*.5,0,Math.PI*2);ctx.fill();
+        }break;
+      case'laser':
+        ctx.fillStyle='rgba(255,0,0,0.15)';
+        if(h.hz)ctx.fillRect(0,h.pos-30,AW,60);else ctx.fillRect(h.pos-30,0,60,AH);
+        ctx.fillStyle='#ff0040';ctx.shadowColor='#ff0040';ctx.shadowBlur=15;
+        if(h.hz)ctx.fillRect(0,h.pos-h.thick/2,AW,h.thick);else ctx.fillRect(h.pos-h.thick/2,0,h.thick,AH);
+        ctx.shadowBlur=0;ctx.fillStyle='#fff';
+        if(h.hz)ctx.fillRect(0,h.pos-1,AW,2);else ctx.fillRect(h.pos-1,0,2,AH);
+        break;
+      case'lava':
+        {let ly=AH-h.h;if(h.h<=0)break;
+        let lg=ctx.createLinearGradient(0,ly,0,AH);lg.addColorStop(0,'rgba(255,60,0,0.9)');lg.addColorStop(.3,'rgba(200,30,0,0.95)');lg.addColorStop(1,'rgba(120,10,0,1)');
+        ctx.fillStyle=lg;ctx.fillRect(0,ly,AW,h.h);
+        ctx.fillStyle='rgba(255,180,0,0.6)';
+        for(let bi=0;bi<8;bi++){let bx=(G.elapsed*40+bi*137)%AW,by=ly+Math.sin(G.elapsed*3+bi)*8+10;ctx.beginPath();ctx.arc(bx,by,3+Math.sin(G.elapsed*5+bi*2)*2,0,Math.PI*2);ctx.fill()}
+        ctx.strokeStyle='rgba(255,200,0,0.7)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,ly);
+        for(let lx=0;lx<=AW;lx+=10)ctx.lineTo(lx,ly+Math.sin(G.elapsed*4+lx*.05)*3);ctx.stroke()}break;
+      case'bomb':
+        if(!h.exploded){
+          let u=Math.max(0,1-h.timer/3),fl=Math.sin(G.elapsed*(5+u*20))>0;
+          ctx.fillStyle=fl?'#ff4444':'#444';ctx.beginPath();ctx.arc(h.x,h.y,14,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#ffcc00';ctx.beginPath();ctx.arc(h.x,h.y-14,3,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='rgba(255,0,0,'+(0.1+u*.3)+')';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+          ctx.beginPath();ctx.arc(h.x,h.y,h.rad,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+          ctx.fillStyle='#fff';ctx.font='10px Orbitron';ctx.textAlign='center';ctx.fillText(h.timer.toFixed(1),h.x,h.y+4);
+        }else{
+          let t=1-h.eTimer/.6;
+          ctx.fillStyle='rgba(255,100,0,'+((1-t)*.7)+')';ctx.beginPath();ctx.arc(h.x,h.y,h.rad*(.5+t*.5),0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='rgba(255,220,0,'+((1-t)*.9)+')';ctx.beginPath();ctx.arc(h.x,h.y,h.rad*.4*(1-t),0,Math.PI*2);ctx.fill();
+        }break;
+      case'spike':
+        {let sw=ee>=h.delay&&ee<h.delay+h.warn;
+        if(sw){let wa=Math.sin(G.elapsed*10)*.3+.3;ctx.fillStyle='rgba(255,100,0,'+wa+')';ctx.beginPath();ctx.arc(h.x,h.y,h.rad+4,0,Math.PI*2);ctx.fill()}
+        if(h.active){ctx.fillStyle='#d4d4d4';ctx.shadowColor='#fff';ctx.shadowBlur=5;
+          for(let si=0;si<6;si++){let a=(si/6)*Math.PI*2,tx=h.x+Math.cos(a)*h.rad,ty=h.y+Math.sin(a)*h.rad;
+            let b1=a-.3,b2=a+.3,br=h.rad*.4;
+            ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(h.x+Math.cos(b1)*br,h.y+Math.sin(b1)*br);ctx.lineTo(h.x+Math.cos(b2)*br,h.y+Math.sin(b2)*br);ctx.closePath();ctx.fill()}
+          ctx.shadowBlur=0}}break;
+      case'orb':
+        if(ee>=h.delay){
+          ctx.fillStyle='rgba(180,0,255,0.2)';ctx.beginPath();ctx.arc(h.x,h.y,h.rad*2.5,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#b300ff';ctx.shadowColor='#b300ff';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(h.x,h.y,h.rad,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#e0aaff';ctx.beginPath();ctx.arc(h.x,h.y,h.rad*.4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}break;
+    }
+  }
+
+  // Players
+  for(let pid in G.players){
+    let p=G.players[pid],isL=(p===G.lp);
+    ctx.globalAlpha=p.ghost?.3:1;
+    ctx.fillStyle='rgba(0,0,0,0.3)';ctx.beginPath();ctx.ellipse(p.x,p.y+p.size/2+2,p.size/2,p.size/4,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=p.color;if(isL){ctx.shadowColor=p.color;ctx.shadowBlur=12}
+    ctx.beginPath();ctx.arc(p.x,p.y,p.size/2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(255,255,255,0.3)';ctx.beginPath();ctx.arc(p.x-2,p.y-3,p.size/4,0,Math.PI*2);ctx.fill();
+    if(gameMode==='multi'){ctx.fillStyle=p.ghost?'rgba(255,255,255,0.3)':'#fff';ctx.font='10px Orbitron';ctx.textAlign='center';ctx.fillText(isL?'YOU':'P'+pid.slice(0,3),p.x,p.y-p.size/2-6)}
+    if(p.ghost){ctx.strokeStyle='#ff0000';ctx.lineWidth=2;let r=p.size/3;
+      ctx.beginPath();ctx.moveTo(p.x-r,p.y-r);ctx.lineTo(p.x+r,p.y+r);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(p.x+r,p.y-r);ctx.lineTo(p.x-r,p.y+r);ctx.stroke()}
+    ctx.globalAlpha=1;
+  }
+
+  // Fog overlay
+  if(G.fog&&G.lp){
+    ctx.fillStyle='rgba(5,5,15,0.92)';ctx.fillRect(0,0,AW,AH);
+    ctx.save();ctx.globalCompositeOperation='destination-out';
+    let fg=ctx.createRadialGradient(G.lp.x,G.lp.y,20,G.lp.x,G.lp.y,120);
+    fg.addColorStop(0,'rgba(0,0,0,1)');fg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=fg;ctx.fillRect(0,0,AW,AH);ctx.restore();
+  }
+  // Ice overlay
+  if(G.iceSlip){ctx.fillStyle='rgba(100,200,255,0.06)';ctx.fillRect(0,0,AW,AH);ctx.strokeStyle='rgba(150,220,255,0.3)';ctx.lineWidth=4;ctx.strokeRect(2,2,AW-4,AH-4)}
+  // Gravity flip indicator
+  if(G.gravFlip){ctx.fillStyle='rgba(200,0,255,0.08)';ctx.fillRect(0,0,AW,AH);ctx.fillStyle='rgba(200,0,255,0.5)';ctx.font='bold 14px Orbitron';ctx.textAlign='center';ctx.fillText('\u27F3 CONTROLS INVERTED \u27F3',AW/2,30)}
+  // Speed lines
+  if(G.spdMul>1){ctx.fillStyle='rgba(255,200,0,0.08)';ctx.fillRect(0,0,AW,AH);ctx.strokeStyle='rgba(255,200,0,0.15)';ctx.lineWidth=1;
+    for(let sl=0;sl<12;sl++){let sy=(sl*55+G.elapsed*200)%AH;ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(AW,sy);ctx.stroke()}}
+  // Border
+  ctx.strokeStyle='#2a2a4a';ctx.lineWidth=2;ctx.strokeRect(0,0,AW,AH);
+}
+
+/* ═══════ MULTIPLAYER ═══════ */
+function connectWS(addr){
+  return new Promise((res,rej)=>{
+    try{let p=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(p+'://'+addr);ws.onopen=()=>res(ws);ws.onerror=()=>rej(new Error('fail'));ws.onclose=()=>{}}catch(e){rej(e)}
+  });
+}
+async function doHost(){
+  let addr=document.getElementById('hostAddr').value.trim();
+  document.getElementById('hostError').textContent='';
+  try{await connectWS(addr);ws.send(JSON.stringify({type:'host'}));ws.onmessage=onHostMsg}
+  catch(e){document.getElementById('hostError').textContent='Failed to connect to server'}
+}
+function onHostMsg(ev){
+  let m=JSON.parse(ev.data);
+  switch(m.type){
+    case'hosted':myId=m.id;roomCode=m.room;isHost=true;
+      document.getElementById('hostRoomCode').textContent=roomCode;
+      document.getElementById('hostRoomWrap').style.display='block';
+      updatePList('hostPlayerList',m.players);break;
+    case'playerList':updatePList('hostPlayerList',m.players);break;
+    case'gameStart':startMulti(m);break;
+    case'playerPos':if(G.players[m.id]&&m.id!==myId){G.players[m.id].x=m.x;G.players[m.id].y=m.y}break;
+    case'playerDied':if(G.players[m.id]){G.players[m.id].alive=false;G.players[m.id].ghost=true}break;
+    case'event':triggerEvent(m.eventIndex,m.eventNum);break;
+    case'calm':clearMods();G.curEvt=null;break;
+    case'error':document.getElementById('hostError').textContent=m.message;break;
+  }
+}
+async function doJoin(){
+  let addr=document.getElementById('joinAddr').value.trim(),code=document.getElementById('joinCode').value.trim().toUpperCase();
+  document.getElementById('joinError').textContent='';
+  if(!code){document.getElementById('joinError').textContent='Enter a room code';return}
+  try{await connectWS(addr);ws.send(JSON.stringify({type:'join',room:code}));ws.onmessage=onJoinMsg}
+  catch(e){document.getElementById('joinError').textContent='Failed to connect to server'}
+}
+function onJoinMsg(ev){
+  let m=JSON.parse(ev.data);
+  switch(m.type){
+    case'joined':myId=m.id;roomCode=m.room;isHost=false;
+      document.getElementById('joinLobbyWrap').style.display='block';
+      updatePList('joinPlayerList',m.players);break;
+    case'playerList':updatePList('joinPlayerList',m.players);break;
+    case'gameStart':startMulti(m);break;
+    case'playerPos':if(G.players[m.id]&&m.id!==myId){G.players[m.id].x=m.x;G.players[m.id].y=m.y}break;
+    case'playerDied':if(G.players[m.id]){G.players[m.id].alive=false;G.players[m.id].ghost=true}break;
+    case'event':triggerEvent(m.eventIndex,m.eventNum);break;
+    case'calm':clearMods();G.curEvt=null;break;
+    case'error':document.getElementById('joinError').textContent=m.message;break;
+  }
+}
+function updatePList(listId,players){
+  let ul=document.getElementById(listId);ul.innerHTML='';
+  players.forEach((p,i)=>{
+    let li=document.createElement('li'),dot=document.createElement('span');
+    dot.className='player-dot';dot.style.background=PCOLS[i%PCOLS.length];
+    li.appendChild(dot);li.appendChild(document.createTextNode(p.id===myId?p.name+' (You)':p.name));
+    if(p.isHost){let b=document.createElement('span');b.textContent=' \u2605';b.style.color='#ffbe0b';li.appendChild(b)}
+    ul.appendChild(li);
+  });
+}
+function doStartGame(){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'start'}))}
+function startMulti(m){
+  gameMode='multi';let pl={};m.players.forEach((p,i)=>{pl[p.id]=mkPlayer(p.id,i)});
+  initGame(m.seed,pl,myId);
+}
+
+/* ═══════ RESIZE ═══════ */
+window.addEventListener('resize',()=>{
+  if(G.running&&canvas){let sc=Math.min((window.innerWidth-20)/AW,(window.innerHeight-80)/AH);
+    canvas.width=Math.floor(AW*sc);canvas.height=Math.floor(AH*sc);G.scale=sc}
+});
+</script>
+</body>
+</html>
